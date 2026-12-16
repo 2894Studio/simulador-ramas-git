@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ramas en Git, paso a paso</title>
+<meta name="description" content="Simulador interactivo para entender commit, push, ramas y merge en Git y GitHub.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f2,#0e0e11);--card:light-dark(#ffffff,#18181d);--ink:light-dark(#0b0b0d,#f2f2ee);--mute:light-dark(#5c5c63,#a3a3ab);--line:light-dark(#e3e3dc,#2c2c33);--acc:#0a46ff;--b1:#0a46ff;--b2:#ff4d2e;--b3:#7a3cff;--ok:#0f9d58}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.35;cursor:not-allowed;background:var(--card);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 16px}
+header h1{font-size:clamp(32px,5vw,52px)}
+header p{color:var(--mute);max-width:68ch;margin:10px 0 0}
+</style>
+<header class="wrap">
+  <h1>Ramas en Git, paso a paso</h1>
+  <p>Tu asistente (v0, Copilot, Claude) cambia archivos en tu ordenador. Nada llega a GitHub ni a la web publicada hasta que haces <b>commit</b> y <b>push</b>. Las ramas sirven para probar ideas sin romper lo que ya funciona.</p>
+</header>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.board{background:var(--card);border-radius:24px;padding:16px;border:1px solid var(--line)}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600;background:var(--bg)}
+.pill i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.scroll{overflow-x:auto}
+#g{display:block;height:340px}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block;border:3px solid var(--ink)}
+.side{display:grid;gap:14px}
+.explain{background:var(--ink);color:var(--bg);border-radius:24px;padding:22px}
+.explain h2{font-size:26px;margin-bottom:8px}
+.explain p{margin:0;font-size:16px}
+.explain .cmd{display:inline-block;margin-top:12px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--bg) 14%,transparent);font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.tour{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tour button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.tour button.main:hover{background:#0836c7}
+.prog{font-size:14px;color:var(--mute)}
+</style>
+<main class="wrap stage">
+  <section class="board" aria-label="Gráfico de ramas">
+    <div class="status" id="status"></div>
+    <div class="scroll"><svg id="g" role="img" aria-label="Commits y ramas"></svg></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--ink)"></i>Commit subido a GitHub</span>
+      <span><i class="dot" style="background:var(--card);border-style:dashed"></i>Commit solo en tu ordenador</span>
+      <span><i class="dot" style="background:var(--card);box-shadow:0 0 0 4px var(--acc)"></i>Estás aquí</span>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="explain" aria-live="polite">
+      <h2 id="et">Empieza el recorrido</h2>
+      <p id="ep">Pulsa «Siguiente paso» para ver la historia completa de un proyecto, o usa los controles de abajo para experimentar libremente.</p>
+      <span class="cmd" id="ec">git log</span>
+    </div>
+    <div class="tour">
+      <button class="main" id="next">Siguiente paso</button>
+      <span class="prog" id="prog"></span>
+    </div>
+  </aside>
+</main>
+
+<style>
+.controls{margin-top:20px;margin-bottom:28px}
+.controls h2{font-size:24px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row input,.row select{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.row input{flex:1 1 220px}
+.row .sep{flex-basis:100%;height:0}
+.hint{font-size:14px;color:var(--mute);margin-top:10px}
+button.warn{border-color:var(--b2);color:var(--b2)}
+button.warn:hover{background:var(--b2);color:#fff}
+button.warn:disabled:hover{background:var(--card);color:var(--b2)}
+</style>
+<section class="wrap controls" aria-label="Controles">
+  <h2>Experimenta tú</h2>
+  <div class="row">
+    <input id="msg" placeholder="Mensaje del commit, p. ej. «Cambia el color del botón»" maxlength="40">
+    <button id="bCommit">Commit</button>
+    <button id="bPush">Push</button>
+    <span class="sep"></span>
+    <input id="bname" placeholder="Nombre de rama, p. ej. prueba-hero" maxlength="22">
+    <button id="bBranch">Crear rama</button>
+    <select id="bSwitch" aria-label="Cambiar de rama"></select>
+    <button id="bMerge">Merge a main</button>
+    <span class="sep"></span>
+    <button id="bDiscard" class="warn">Descartar cambios sin subir</button>
+    <button id="bDel" class="warn">Eliminar esta rama</button>
+    <span class="sep"></span>
+    <button id="bUndo">Deshacer</button>
+    <button id="bReset">Empezar de nuevo</button>
+  </div>
+  <p class="hint">Ejemplo ficticio: un portfolio creado con v0 y publicado en Vercel.</p>
+</section>
+
+<style>
+.verbs{background:var(--ink);color:var(--bg);padding:36px 0 44px}
+.verbs h2{font-size:clamp(26px,3.5vw,38px);margin-bottom:20px}
+.vl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+@media(max-width:800px){.vl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.vl{grid-template-columns:minmax(0,1fr)}}
+.vl b{display:block;font-family:"Space Grotesk",sans-serif;font-size:24px;color:#7fa0ff;margin-bottom:4px}
+.vl p{margin:0;font-size:15px;opacity:.85}
+</style>
+<section class="verbs">
+  <div class="wrap">
+    <h2>Cuatro verbos y ya puedes trabajar</h2>
+    <div class="vl">
+      <div><b>Commit</b><p>Guarda una foto de los cambios con un mensaje. Se queda en tu ordenador. Con v0 se hace solo; a mano, sobre todo cuando trabajáis en equipo.</p></div>
+      <div><b>Push</b><p>Sube tus commits a GitHub. Hasta entonces, nadie más ve los cambios y Vercel no publica nada nuevo.</p></div>
+      <div><b>Rama</b><p>Un camino paralelo para explorar una idea sin tocar main, la versión que funciona.</p></div>
+      <div><b>Merge</b><p>Une una rama a main cuando la idea funciona. En GitHub suele hacerse con un pull request.</p></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const COLORS=['var(--ink)','var(--b1)','var(--b2)','var(--b3)'];
+let S,hist=[],step=0;
+
+function fresh(){
+  return {commits:[{id:0,b:'main',lane:0,p:[],m:'Primera versión desde v0',pushed:true}],
+    branches:{main:{lane:0,head:0,remote:0,merged:false}},cur:'main',nextLane:1};
+}
+function save(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
+
+function commit(m){
+  save();const b=S.branches[S.cur];const id=S.commits.length;
+  S.commits.push({id,b:S.cur,lane:b.lane,p:[b.head],m:m||'Cambios del asistente',pushed:false});
+  b.head=id;
+  say('Commit en '+S.cur,'Has guardado una foto de los cambios, pero solo en tu ordenador (círculo discontinuo). GitHub y Vercel todavía no saben nada.','git commit -m "'+(m||'Cambios del asistente')+'"');
+}
+function push(){
+  save();const b=S.branches[S.cur];let n=0;
+  const walk=id=>{const c=S.commits[id];if(!c||c.pushed)return;c.pushed=true;n++;c.p.forEach(walk)};
+  walk(b.head);b.remote=b.head;
+  const dep=S.cur==='main'?' Vercel detecta el cambio en main y publica una nueva versión en producción.':' Vercel crea una URL de preview solo para esta rama; producción no cambia.';
+  say('Push de '+S.cur,(n?'Has subido '+n+' commit'+(n>1?'s':'')+' a GitHub (ahora rellenos).':'No había nada nuevo que subir.')+dep,'git push origin '+S.cur);
+}
+function branch(name){
+  name=(name||'').trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'')||('idea-'+S.nextLane);
+  if(S.branches[name]){say('Ya existe','Ya hay una rama llamada «'+name+'». Elige otro nombre.','');return}
+  save();const from=S.branches[S.cur].head;
+  S.branches[name]={lane:S.nextLane++,head:from,remote:null,merged:false,from};
+  const prev=S.cur;S.cur=name;
+  say('Nueva rama: '+name,'Has abierto un camino paralelo a partir de '+prev+'. Lo que hagas aquí no toca '+prev+' hasta que hagas merge.','git checkout -b '+name);
+}
+function sw(name){
+  if(!S.branches[name]||name===S.cur)return;save();S.cur=name;
+  say('Cambias a '+name,'Tus archivos pasan a mostrar la versión de '+name+'. Las demás ramas siguen intactas.','git checkout '+name);
+}
+function merge(){
+  if(S.cur==='main')return;save();const src=S.cur,b=S.branches[src],m=S.branches.main;const id=S.commits.length;
+  S.commits.push({id,b:'main',lane:0,p:[m.head,b.head],m:'Merge '+src,pushed:false,merge:true});
+  m.head=id;b.merged=true;S.cur='main';
+  say('Merge de '+src+' en main','La idea entra en la versión principal. El merge es otro commit local: falta un push para que GitHub y Vercel lo vean.','git checkout main && git merge '+src);
+}
+
+function discard(){
+  const b=S.branches[S.cur];
+  const target=b.remote!=null?b.remote:(b.from!=null?b.from:b.head);
+  let id=b.head,n=0;const gone=[];
+  while(id!==target&&id!=null){const c=S.commits[id];if(!c||c.pushed)break;gone.push(c);id=c.p[0]}
+  if(!gone.length){say('Nada que descartar','En '+S.cur+' no hay commits sin subir. Todo lo que ves ya está en GitHub.','');return}
+  save();b.head=id;
+  const keep=new Set();Object.keys(S.branches).forEach(k=>{const walk=i=>{if(i==null||keep.has(i))return;keep.add(i);(S.commits[i]?.p||[]).forEach(walk)};walk(S.branches[k].head)});
+  gone.forEach(c=>{if(!keep.has(c.id)){c.gone=true;n++}});
+  say('Cambios descartados en '+S.cur,'Has tirado '+n+' commit'+(n>1?'s':'')+' que no habías subido. La rama vuelve a como estaba '+(b.remote!=null?'en GitHub':'al crearla')+'. Útil cuando tu LLM se ha liado y prefieres empezar de nuevo.',b.remote!=null?'git reset --hard origin/'+S.cur:'git reset --hard <commit de partida>');
+}
+function del(name){
+  name=name||S.cur;
+  if(name==='main'){say('main no se borra','main es la versión principal: la que publica Vercel. Lo que se borran son las ramas de exploración.','');return}
+  const b=S.branches[name];if(!b)return;save();
+  const keep=new Set();
+  Object.keys(S.branches).forEach(k=>{if(k===name)return;const walk=i=>{if(i==null||keep.has(i))return;keep.add(i);(S.commits[i]?.p||[]).forEach(walk)};walk(S.branches[k].head)});
+  let n=0;S.commits.forEach(c=>{if(!c.gone&&!keep.has(c.id)){c.gone=true;n++}});
+  const wasPushed=b.remote!=null;delete S.branches[name];
+  if(S.cur===name)S.cur='main';
+  say('Rama '+name+' eliminada',(b.merged?'Sus cambios ya estaban en main, así que no se pierde nada: solo desaparece la etiqueta.':n?'La idea no te convenció: '+n+' commit'+(n>1?'s':'')+' desaparece'+(n>1?'n':'')+' y main queda intacta.':'La rama no tenía cambios propios.')+(wasPushed?' Como la habías subido, bórrala también en GitHub.':''),'git branch -D '+name+(wasPushed?' && git push origin --delete '+name:''));
+}
+
+const TOUR=[
+  ['Punto de partida','v0 ha creado el proyecto y lo ha subido a GitHub. main es la versión que se ve en la URL pública.',()=>{S=fresh();hist=[];render()}],
+  ['Tu asistente cambia algo',()=>commit('Ajusta textos del hero')],
+  ['Lo subes',()=>push()],
+  ['Quieres probar una idea arriesgada',()=>branch('prueba-video')],
+  ['Trabajas en la rama',()=>commit('Hero con vídeo de fondo')],
+  ['Sigues iterando',()=>commit('Animación de entrada')],
+  ['Subes la rama',()=>push()],
+  ['Mientras, main sigue igual',()=>sw('main')],
+  ['La idea funciona: merge',()=>{sw('prueba-video');merge()}],
+  ['Publicas',()=>push()],
+  ['Otra idea, otra rama',()=>branch('prueba-modo-oscuro')],
+  ['Tu LLM lo intenta',()=>{commit('Modo oscuro');commit('Ajustes de contraste')}],
+  ['No te convence: descartas',()=>discard()],
+  ['Mejor, eliminas la rama',()=>del('prueba-modo-oscuro')],
+];
+function tourStep(){
+  const t=TOUR[step];
+  if(typeof t[1]==='string'){t[2]();say(t[0],t[1],'git clone')}else t[1]();
+  document.getElementById('et').textContent=(step+1)+'. '+document.getElementById('et').textContent;
+  step=(step+1)%TOUR.length;
+  document.getElementById('prog').textContent=step?'Paso '+step+' de '+TOUR.length:'Recorrido completo. Pulsa para repetir.';
+  document.getElementById('next').textContent=step?'Siguiente paso':'Repetir recorrido';
+  render();
+}
+
+function say(t,p,c){
+  document.getElementById('et').textContent=t;
+  document.getElementById('ep').textContent=p;
+  const e=document.getElementById('ec');e.textContent=c;e.style.display=c?'':'none';
+}
+
+const svg=document.getElementById('g');
+function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function render(){
+  const names=Object.keys(S.branches);
+  const vis=S.commits.filter(c=>!c.gone),pos={};vis.forEach((c,i)=>pos[c.id]=i);
+  const used=[...new Set([...vis.map(c=>c.lane),...names.map(n=>S.branches[n].lane)])].sort((a,b)=>a-b),row={};used.forEach((l,i)=>row[l]=i);
+  const X=id=>70+pos[id]*110, Y=l=>88+row[l]*80;
+  const w=Math.max(svg.parentElement.clientWidth,70+vis.length*110+150), h=60+(used.length-1)*80+90+28;
+  svg.setAttribute('width',w);svg.setAttribute('height',h);svg.style.height=h+'px';svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  const lc=l=>COLORS[l%COLORS.length], col=b=>lc(S.branches[b].lane);
+  let o='';
+  names.forEach(n=>{const l=S.branches[n].lane;o+=`<text x="12" y="${Y(l)+5}" font-size="13" font-weight="600" fill="var(--mute)">${esc(n)}</text>`});
+  vis.forEach(c=>c.p.forEach(pid=>{
+    const p=S.commits[pid];if(!p||p.gone)return;const x1=X(p.id),y1=Y(p.lane),x2=X(c.id),y2=Y(c.lane);
+    const stroke=c.merge&&p.lane!==c.lane?lc(p.lane):lc(c.lane);
+    const d=y1===y2?`M${x1} ${y1}L${x2} ${y2}`:`M${x1} ${y1}C${x1+60} ${y1} ${x2-60} ${y2} ${x2} ${y2}`;
+    o+=`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="4" stroke-linecap="round" ${c.pushed?'':'stroke-dasharray="2 8"'}/>`;
+  }));
+  const curHead=S.branches[S.cur].head;
+  vis.forEach(c=>{
+    const x=X(c.id),y=Y(c.lane),cl=lc(c.lane);
+    if(c.id===curHead)o+=`<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="var(--acc)" stroke-width="4"/>`;
+    o+=`<circle cx="${x}" cy="${y}" r="13" fill="${c.pushed?cl:'var(--card)'}" stroke="${cl}" stroke-width="4" ${c.pushed?'':'stroke-dasharray="5 4"'}><title>${esc(c.m)}</title></circle>`;
+    o+=`<text x="${x}" y="${y+40}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(c.m.length>16?c.m.slice(0,15)+'…':c.m)}</text>`;
+  });
+  const stack={};
+  names.forEach(n=>{const b=S.branches[n],c=S.commits[b.head];if(b.merged&&n!=='main'&&n!==S.cur)return;
+    const k=stack[c.id]=(stack[c.id]||0)+1;
+    const x=Math.min(X(c.id),w-110),y=Y(c.lane)-38-(k-1)*28,label=n+(n===S.cur?' · estás aquí':''),wd=label.length*7.4+20;
+    o+=`<rect x="${x-wd/2}" y="${y-14}" width="${wd}" height="24" rx="12" fill="${col(n)}"/><text x="${x}" y="${y+3}" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--bg)">${esc(label)}</text>`;
+  });
+  svg.innerHTML=o;
+
+  const local=vis.filter(c=>!c.pushed).length;
+  const st=document.getElementById('status');
+  st.innerHTML=`<span class="pill"><i style="background:var(--acc)"></i>Rama actual: ${esc(S.cur)}</span>`+
+    (local?`<span class="pill"><i style="background:var(--b2)"></i>${local} commit${local>1?'s':''} sin subir</span>`:`<span class="pill"><i style="background:var(--ok)"></i>GitHub al día</span>`)+
+    `<span class="pill">Web publicada: «${esc(S.commits[S.branches.main.remote??0].m)}»</span>`;
+  const sel=document.getElementById('bSwitch');
+  sel.innerHTML=names.map(n=>`<option value="${esc(n)}" ${n===S.cur?'selected':''}>Ir a ${esc(n)}</option>`).join('');
+  document.getElementById('bMerge').disabled=S.cur==='main'||S.branches[S.cur].merged;
+  document.getElementById('bDel').disabled=S.cur==='main';
+  const b=S.branches[S.cur];document.getElementById('bDiscard').disabled=!(b.head!==(b.remote!=null?b.remote:b.from)&&!S.commits[b.head].pushed);
+  document.getElementById('bUndo').disabled=!hist.length;
+}
+
+const $=id=>document.getElementById(id);
+$('next').onclick=tourStep;
+$('bCommit').onclick=()=>{commit($('msg').value.trim());$('msg').value='';render()};
+$('msg').onkeydown=e=>{if(e.key==='Enter')$('bCommit').click()};
+$('bPush').onclick=()=>{push();render()};
+$('bBranch').onclick=()=>{branch($('bname').value);$('bname').value='';render()};
+$('bname').onkeydown=e=>{if(e.key==='Enter')$('bBranch').click()};
+$('bSwitch').onchange=e=>{sw(e.target.value);render()};
+$('bMerge').onclick=()=>{merge();render()};
+$('bDiscard').onclick=()=>{discard();render()};
+$('bDel').onclick=()=>{del();render()};
+$('bUndo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());say('Deshecho','Has vuelto al estado anterior.','');render()};
+$('bReset').onclick=()=>{S=fresh();hist=[];step=0;$('prog').textContent='';$('next').textContent='Siguiente paso';say('Empieza el recorrido','Proyecto recién creado con v0 y subido a GitHub.','');render()};
+const ro=new ResizeObserver(()=>render());ro.observe(svg.parentElement);
+S=fresh();render();say('Empieza el recorrido','Pulsa «Siguiente paso» para ver la historia completa de un proyecto, o usa los controles de abajo para experimentar libremente.','');
+}
+</script>
+</body>
+</html>
